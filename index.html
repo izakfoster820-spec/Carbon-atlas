@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="ATLAS — An interactive 3D WebGL celestial cartography and exoplanetary universe featuring procedural GLSL planet shaders, Keplerian orbital mechanics, live eclipse transits, and astrometric navigation."
+    />
+    <meta name="theme-color" content="#040811" />
+    <title>ATLAS — A Living Universe of Exploration</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <main id="universe-stage" class="universe-stage" aria-label="Interactive 3D Universe">
+      <canvas id="atlas-canvas" aria-label="ATLAS 3D Celestial Viewport"></canvas>
+      <div id="spatial-label-layer" class="spatial-label-layer" aria-hidden="false"></div>
+    </main>
+
+    <!-- Minimalist Top HUD Header -->
+    <header id="hud-header" class="hud-header">
+      <div class="brand-cluster">
+        <div class="brand-title-row">
+          <h1 class="brand-wordmark">ATLAS</h1>
+          <span class="brand-divider" aria-hidden="true"></span>
+          <span class="brand-sector">CYGNUS-IX SURVEY</span>
+        </div>
+        <div class="telemetry-strip" aria-live="polite">
+          <span class="telemetry-item">
+            <span class="telemetry-key">EPOCH</span>
+            <span id="hud-epoch-val" class="telemetry-val">DAY 1420.0</span>
+          </span>
+          <span class="telemetry-sep" aria-hidden="true">/</span>
+          <span class="telemetry-item">
+            <span class="telemetry-key">CATALOGED</span>
+            <span id="hud-survey-val" class="telemetry-val">1 / 7</span>
+          </span>
+          <span id="hud-eclipse-badge" class="eclipse-indicator" hidden>SYZYGY TRANSIT</span>
+        </div>
+      </div>
+
+      <nav class="instrument-bar" aria-label="Observatory Instruments">
+        <button id="btn-star-chart" type="button" class="hud-btn" title="Open Astrometric Constellation & Orrery Map (M)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="12" cy="12" r="9" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M12 3v3M12 18v3M3 12h3M18 12h3" />
+          </svg>
+          <span class="btn-label">Star Chart</span>
+        </button>
+
+        <button id="btn-eclipse" type="button" class="hud-btn" title="Align inner moons for a live solar transit eclipse (E)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <circle cx="11" cy="12" r="7" />
+            <path d="M14 5.5a7 7 0 0 1 0 13" />
+          </svg>
+          <span class="btn-label">Eclipse</span>
+        </button>
+
+        <button id="btn-orbits" type="button" class="hud-btn is-active" aria-pressed="true" title="Toggle orbital trajectories & constellations (O)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-22 12 12)" />
+            <circle cx="12" cy="12" r="2" />
+          </svg>
+          <span class="btn-label">Orbits</span>
+        </button>
+
+        <button id="btn-cinematic" type="button" class="hud-btn" aria-pressed="false" title="Toggle autonomous Cinematic Mode (C)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <rect x="2.5" y="5" width="19" height="14" rx="2" />
+            <path d="M2.5 8.5h19M2.5 15.5h19" />
+          </svg>
+          <span class="btn-label">Cinema</span>
+        </button>
+
+        <button id="btn-reset-camera" type="button" class="hud-btn" title="Reset camera to system overview (R)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+          <span class="btn-label">Overview</span>
+        </button>
+
+        <button id="btn-audio" type="button" class="hud-btn" aria-pressed="false" title="Toggle generative cosmic soundscape">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+            <path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4" />
+          </svg>
+          <span class="btn-label">Sound</span>
+        </button>
+
+        <button id="btn-help" type="button" class="hud-btn hud-btn-icon" aria-label="Controls Reference" title="Controls & Shortcuts (?)">
+          <span>?</span>
+        </button>
+      </nav>
+    </header>
+
+    <!-- Discovery Survey Toast -->
+    <div id="discovery-toast" class="discovery-toast" role="status" aria-live="polite">
+      <span id="toast-category" class="toast-category">CELESTIAL SURVEY LOGGED</span>
+      <span id="toast-title" class="toast-title">Aurelia Prime</span>
+    </div>
+
+    <!-- Controls & Shortcuts Popover -->
+    <section id="help-popover" class="help-popover" aria-label="Navigation Controls">
+      <div class="popover-head">
+        <h2 class="popover-title">Navigation &amp; Telemetry</h2>
+        <button id="btn-close-help" type="button" class="icon-close-btn" aria-label="Close Controls Guide">×</button>
+      </div>
+      <dl class="shortcut-list">
+        <div><dt>Drag / 1-Finger</dt><dd>Orbit camera freely</dd></div>
+        <div><dt>Scroll / Pinch</dt><dd>Smooth zoom in &amp; out</dd></div>
+        <div><dt>Click / Tap Body</dt><dd>Lock &amp; inspect world</dd></div>
+        <div><dt>Space</dt><dd>Pause / Resume orbits</dd></div>
+        <div><dt>[ / ] or ← / →</dt><dd>Cycle celestial bodies</dd></div>
+        <div><dt>M</dt><dd>Astrometric Star Chart</dd></div>
+        <div><dt>E</dt><dd>Solar Eclipse Transit</dd></div>
+        <div><dt>C</dt><dd>Cinematic Director Mode</dd></div>
+        <div><dt>R / Esc</dt><dd>Reset System Overview</dd></div>
+      </dl>
+      <p class="popover-hint">
+        Hint: An uncataloged 1.420 GHz harmonic beacon pulses along a steep outer halo orbit. Spot its golden glint in deep space or scan via the Star Chart.
+      </p>
+    </section>
+
+    <!-- Selected Celestial Body Scientific Dossier -->
+    <aside id="planet-dossier" class="planet-dossier is-open" aria-label="Celestial Body Dossier">
+      <div class="dossier-top-bar">
+        <span id="dossier-designation" class="dossier-code">CYG-IX // A-01</span>
+        <div class="dossier-window-actions">
+          <button id="btn-compact-dossier" type="button" class="dossier-mini-btn">Compact</button>
+          <button id="btn-close-dossier" type="button" class="icon-close-btn" aria-label="Close Dossier">×</button>
+        </div>
+      </div>
+
+      <div class="dossier-header">
+        <h2 id="dossier-name" class="dossier-title">Aurelia Prime</h2>
+        <p id="dossier-subtitle" class="dossier-subtitle">Super-Terrestrial Carbon-Silicate Anchor</p>
+        <p id="dossier-classification" class="dossier-class">Ringed Super-Terrestrial Ocean World</p>
+      </div>
+
+      <div class="dossier-body">
+        <p id="dossier-description" class="dossier-description"></p>
+
+        <div class="dossier-note-row">
+          <span class="note-marker" aria-hidden="true"></span>
+          <span id="dossier-surface-note" class="dossier-surface-note"></span>
+        </div>
+
+        <section class="dossier-section" aria-label="Orbital and Physical Profile">
+          <h3 class="section-eyebrow">Physical &amp; Orbital Profile</h3>
+          <div id="dossier-metrics" class="metrics-grid"></div>
+        </section>
+
+        <section class="dossier-section" aria-label="Atmospheric Composition">
+          <div class="section-head-split">
+            <h3 class="section-eyebrow">Atmospheric Properties</h3>
+            <span id="dossier-pressure" class="pressure-readout">1.62 atm</span>
+          </div>
+          <p id="dossier-atmo-summary" class="atmo-summary"></p>
+          <div id="dossier-atmo-bar" class="atmo-spectrum-bar" role="img" aria-label="Atmospheric gas proportions"></div>
+          <div id="dossier-atmo-legend" class="atmo-legend"></div>
+        </section>
+
+        <div class="dossier-actions">
+          <button id="btn-low-orbit" type="button" class="action-btn action-btn-primary">
+            Low-Orbit Pass
+          </button>
+          <button id="btn-release-lock" type="button" class="action-btn">
+            System Overview
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Bottom Orbital Motion & Celestial Navigator Dock -->
+    <footer id="hud-dock" class="hud-dock" aria-label="Orbital Time and World Navigation">
+      <div class="time-controls-bar">
+        <button id="btn-play-pause" type="button" class="time-play-btn" aria-pressed="false">
+          <span>Pause</span>
+        </button>
+
+        <div class="speed-control-group">
+          <label for="input-speed-slider" class="speed-label">ORBITAL RATE</label>
+          <input
+            id="input-speed-slider"
+            type="range"
+            min="0.1"
+            max="10"
+            step="0.1"
+            value="1.0"
+            class="speed-slider"
+          />
+          <span id="hud-speed-val" class="speed-readout">1.0×</span>
+        </div>
+
+        <div class="speed-presets" role="group" aria-label="Orbital Speed Presets">
+          <button type="button" class="preset-chip" data-speed-preset="0.3">0.3×</button>
+          <button type="button" class="preset-chip is-active" data-speed-preset="1.0">1×</button>
+          <button type="button" class="preset-chip" data-speed-preset="3.0">3×</button>
+          <button type="button" class="preset-chip" data-speed-preset="8.0">8×</button>
+        </div>
+      </div>
+
+      <div class="navigator-bar">
+        <button id="btn-prev-world" type="button" class="nav-step-btn" aria-label="Previous Celestial Body" title="Previous Body ([)">
+          ‹
+        </button>
+        <div id="world-nav-list" class="world-nav-list" role="navigation" aria-label="Celestial Bodies"></div>
+        <button id="btn-next-world" type="button" class="nav-step-btn" aria-label="Next Celestial Body" title="Next Body (])">
+          ›
+        </button>
+      </div>
+    </footer>
+
+    <!-- Astrometric Constellation & Live Orrery Modal -->
+    <div id="constellation-modal" class="constellation-modal" role="dialog" aria-modal="true" aria-labelledby="map-dialog-title" aria-hidden="true">
+      <div class="map-sheet">
+        <div class="map-header">
+          <div>
+            <span class="section-eyebrow">ASTROMETRIC POLAR PROJECTION</span>
+            <h2 id="map-dialog-title" class="map-title">Cygnus-IX Orrery &amp; Celestial Sphere</h2>
+          </div>
+          <div class="map-header-actions">
+            <button id="btn-scan-anomaly" type="button" class="action-btn action-btn-gold">
+              Decode 1.420 GHz Rim Signal
+            </button>
+            <button id="btn-close-map" type="button" class="icon-close-btn" aria-label="Close Star Chart">×</button>
+          </div>
+        </div>
+
+        <div class="map-canvas-wrap">
+          <canvas id="constellation-canvas"></canvas>
+        </div>
+
+        <div class="map-footer">
+          <span>Select any world marker on the live polar radar to engage automatic orbital camera transfer.</span>
+          <span class="map-legend-inline">Outer Ring: 5 Reference Constellations · Inner Plane: Live Keplerian Orbits</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cinematic Mode Letterbox Framing -->
+    <div id="cinema-overlay" class="cinema-overlay" aria-hidden="true">
+      <div class="cinema-bar cinema-bar-top"></div>
+      <div class="cinema-bar cinema-bar-bottom">
+        <div class="cinema-caption">
+          <span class="cinema-eyebrow">AUTONOMOUS TELEMETRY PASS</span>
+          <span id="cinema-world-title" class="cinema-title">Aurelia Prime</span>
+          <span id="cinema-world-sub" class="cinema-sub">CYG-IX // A-01</span>
+        </div>
+        <button id="btn-exit-cinema" type="button" class="hud-btn cinema-exit-btn">
+          Exit Cinema [C]
+        </button>
+      </div>
+    </div>
+
+    <!-- Initial Curtain & Graceful WebGL Fallback -->
+    <div id="loading-veil" class="loading-veil" aria-live="polite">
+      <div class="veil-inner">
+        <span class="veil-kicker">EPHEMERIS INITIALIZATION</span>
+        <span class="veil-wordmark">ATLAS</span>
+        <span id="loading-status" class="veil-status">Compiling procedural planetary shaders…</span>
+      </div>
+    </div>
+
+    <div id="webgl-fallback" class="webgl-fallback" hidden>
+      <div class="fallback-panel">
+        <h2>WebGL Acceleration Unavailable</h2>
+        <p id="webgl-error-msg">
+          ATLAS requires a WebGL-capable browser context to synthesize real-time 3D planetary surfaces and orbital mechanics. Please enable hardware acceleration or open in a modern desktop or mobile browser.
+        </p>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
